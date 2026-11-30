@@ -71,6 +71,14 @@ REXCVAR_DEFINE_BOOL(eamma_native_keep1x_16f, true, "eamma",
 REXCVAR_DEFINE_BOOL(eamma_native_keep1x_stain, true, "eamma",
                     "Native renderer: the mat blood stain map (256x256, its surface and its 565 "
                     "resolve texture) stays 1x at any scale. false = scaled: mat blood slides");
+REXCVAR_DEFINE_BOOL(eamma_native_keep1x_mips, true, "eamma",
+                    "Native renderer: resolve targets with a mip chain stay 1x at any scale. They are "
+                    "textures built on the GPU, not screen buffers: the CAF face (512x512, 3 levels) "
+                    "gets level 0 from a scaled 512x512 surface and levels 1-2 from corners of the 1x "
+                    "1024x1024 scratch; scaled, those two resolves stretched the whole scratch over "
+                    "level 0 and the face went black at 1.5x (tester report 2026-11-29). Every other "
+                    "mipmapped target (1024x512 / 1024x1024, 4 levels) is 1x by size already. "
+                    "false = by size and source only, as before");
 REXCVAR_DECLARE(int32_t, eamma_native_off);
 REXCVAR_DEFINE_STRING(eamma_native_g4, "log", "eamma",
                       "Native renderer, NR-10f (par/10.md G4): guest memory the CPU rewrites under a live "
@@ -446,11 +454,16 @@ GuestTexture *SvrResolveTarget(u32 texture_va, const GuestTexture *source, bool 
   // ConvertGuestFormat maps a raw GPUTEXTUREFORMAT byte by its low 6 bits; the tag keeps a small
   // byte from matching one of re:Blue's D3DFormat values (k_8_8_8_8 = 6 = its kIndex32).
   bool keep1x = Keep1xTexture(width, height, u32(fetch.format));
+  // A mip chain stays 1x whatever its first source (eamma_native_keep1x_mips): its level 0 from a
+  // scaled surface is a whole-surface stretch (exact), its smaller levels come 1:1 from 1x scratch.
+  const bool mip_chain_1x = levels > 1 && Keep1xApplies() && REXCVAR_GET(eamma_native_keep1x_mips);
+  if (mip_chain_1x)
+    keep1x = true;
   // NR-11b: a resolve target takes the scale of the surface it is first resolved from, not its
   // size (the career composite's 1024x512 skin, resolved region by region from a scaled 2048x1024
   // surface, matched the liquid map's size and every region was stretched from the whole surface).
   // 16-bit float state stays 1x either way. eamma_native_off bit 16384: by size only, as in NR-11.
-  if (source && Keep1xApplies() && (u32(fetch.format) != kFetch16F || !Keep1x16F()) &&
+  if (source && !mip_chain_1x && Keep1xApplies() && (u32(fetch.format) != kFetch16F || !Keep1x16F()) &&
       !(REXCVAR_GET(eamma_native_off) & 16384) && source->keep1x != keep1x) {
     BD_INFO("SvR target 0x{:08X}: {}x{} {} like its source {}x{}", texture_va, width, height,
             source->keep1x ? "kept 1x" : "scaled", source->width, source->height);
