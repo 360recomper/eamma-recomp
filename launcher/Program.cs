@@ -30,6 +30,7 @@ static class Program
         int? simPct = si >= 0 && si + 2 < args.Length && int.TryParse(args[si + 2], out var sp) ? sp : null;
         Theme.Init(simPct);
         if (si >= 0 && si + 1 < args.Length) { Environment.Exit(Shots.Run(args[si + 1], simPct ?? 100)); return; }
+        Defaults.Ensure();
         if (args.Contains("--setup-iso") || args.Contains("--setup-dlc") || args.Contains("--shader-cache") || args.Contains("--shader-extract"))
         { Environment.Exit(SetupCli(args)); return; }
         if (args.Contains("--cpu-check")) { File.WriteAllText(Path.Combine(Paths.Root, "cpu-check.txt"), Cpu.Describe() + Environment.NewLine); Environment.Exit(0); return; }

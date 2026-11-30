@@ -14,12 +14,11 @@ namespace EAMMALauncher;
 /// </summary>
 public static class Updater
 {
-    /// <summary>THE updater switch. false = no release location yet (NATIVE-FINISH-DESIGN.md WP10): the launcher makes no
-    /// network call, the Play page shows no update controls, and --update only applies a local --zip. Set it to true
-    /// (and <see cref="Repo"/>) once the user names where releases live.</summary>
-    public const bool Enabled = false;
-    /// <summary>GitHub repo ("owner/name") that holds the releases. Empty until there is one.</summary>
-    public const string Repo = "";
+    /// <summary>THE updater switch (on since v0.2.0, user 2026-11-29). false = the launcher makes no network call, the Play
+    /// page shows no update controls, and --update only applies a local --zip.</summary>
+    public const bool Enabled = true;
+    /// <summary>GitHub repo ("owner/name") that holds the releases; /releases/latest skips pre-releases.</summary>
+    public const string Repo = "360recomper/eamma-recomp";
     public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
     const string Api = "https://api.github.com/repos/" + Repo + "/releases/latest";
     public const string LauncherName = Branding.LauncherExe;

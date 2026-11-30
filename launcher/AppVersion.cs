@@ -3,7 +3,7 @@ namespace EAMMALauncher;
 /// <summary>Release version. Keep in step with Version in EAMMALauncher.csproj.</summary>
 public static class AppVersion
 {
-    public const string Launcher = "0.1.0";
+    public const string Launcher = "0.2.0";
 
     /// <summary>version.txt next to the launcher: written by the updater (it may keep a newer launcher than the release
     /// it installed). Without it the install is the launcher's own release.</summary>
