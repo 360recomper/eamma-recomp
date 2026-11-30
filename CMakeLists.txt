@@ -15,6 +15,7 @@ set(EAMMA_SOURCES
     src/main.cpp
     src/gpu_preference.cpp
     src/eamma_renderer_fail.cpp
+    src/eamma_settings_menu.cpp
 )
 
 if(WIN32)

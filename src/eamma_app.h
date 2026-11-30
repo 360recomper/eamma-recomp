@@ -19,6 +19,14 @@
 #include <string>
 
 #include "eamma_renderer_fail.h"
+#if defined(EAMMA_NATIVE_HOOKS)
+#include <rex/ui/imgui_drawer.h>
+#include <rex/ui/immediate_drawer.h>
+#include <rex/ui/windowed_app_context.h>
+
+#include "eamma_overlay_host.h"
+#include "eamma_settings_menu.h"
+#endif
 
 // Defaults Fight Night Champion (same EA engine family) runs with, from FNC Reborn's FNCReborn.toml
 // (whompay/FNCReborn). Applied unless the same cvar is on the command line.
@@ -209,6 +217,26 @@ class EammaApp : public rex::ReXApp {
       rex::FlushLogging();
       std::_Exit(kNativeDeviceFailedExitCode);
     }
+    // ImGui overlays (F4 settings menu, F3 stats) on top of the native picture (src/eamma_overlay_host.h).
+    native_bridge_.set_overlay_host(&overlay_host_);
+  }
+
+  // Native: the plume device draws the ImGui overlays at Present (the drawer lives in the game DLL with
+  // the renderer). Emulated: the SDK default.
+  std::unique_ptr<rex::ui::ImmediateDrawer> OnCreateImmediateDrawer() override {
+    if (!native_) return nullptr;
+    return std::unique_ptr<rex::ui::ImmediateDrawer>(native_bridge_.create_overlay_drawer());
+  }
+
+  // F4 / pad Back + Start: our settings menu instead of the SDK's, whose SaveConfig rewrites eamma.toml
+  // (src/eamma_settings_menu.cpp, ported from UFC). Runs after the SDK set its bind and pad hook.
+  void OnPostSetup() override {
+    if (native_) eamma_settings_menu::Install(window());
+  }
+  void OnConfigureFonts(ImFontAtlas* atlas) override { eamma_settings_menu::ConfigureFonts(atlas); }
+
+  void OnShutdown() override {
+    if (native_) native_bridge_.set_overlay_host(nullptr);
   }
 
   void OnWindowPixelSizeChanged(uint32_t w, uint32_t h) override {
@@ -230,6 +258,8 @@ class EammaApp : public rex::ReXApp {
     void (*crash_trace)(const char*) = nullptr;
     bool (*create_device)(rex::ui::Window*) = nullptr;
     void (*request_resize)() = nullptr;
+    rex::ui::ImmediateDrawer* (*create_overlay_drawer)() = nullptr;
+    void (*set_overlay_host)(EammaOverlayHost*) = nullptr;
     bool Load() {
       const auto path = rex::filesystem::GetExecutableFolder() / "eamma_MMADLLzf_xex.dll";
       HMODULE m = LoadLibraryW(path.wstring().c_str());
@@ -238,12 +268,32 @@ class EammaApp : public rex::ReXApp {
         crash_trace = reinterpret_cast<void (*)(const char*)>(GetProcAddress(m, "EammaNativeInstallCrashTrace"));
         create_device = reinterpret_cast<bool (*)(rex::ui::Window*)>(GetProcAddress(m, "EammaNativeCreateDevice"));
         request_resize = reinterpret_cast<void (*)()>(GetProcAddress(m, "EammaNativeRequestResize"));
+        create_overlay_drawer =
+            reinterpret_cast<rex::ui::ImmediateDrawer* (*)()>(GetProcAddress(m, "EammaNativeCreateOverlayDrawer"));
+        set_overlay_host =
+            reinterpret_cast<void (*)(EammaOverlayHost*)>(GetProcAddress(m, "EammaNativeSetOverlayHost"));
       }
-      const bool ok = enable && crash_trace && create_device && request_resize;
+      const bool ok =
+          enable && crash_trace && create_device && request_resize && create_overlay_drawer && set_overlay_host;
       if (!ok) REXLOG_ERROR("native: renderer exports missing in {}", path.string());
       return ok;
     }
   };
   NativeBridge native_bridge_;
+
+  // What the DLL's Present hook needs from the app to draw the ImGui overlays.
+  struct OverlayHost final : EammaOverlayHost {
+    explicit OverlayHost(EammaApp* a) : app(a) {}
+    EammaApp* app;
+    bool HasDialogs() override { return app->imgui_drawer() && app->imgui_drawer()->HasDialogs(); }
+    void Draw(rex::ui::UIDrawContext& ctx) override {
+      if (auto* d = app->imgui_drawer()) d->Draw(ctx);
+    }
+    void CallInUIThreadSynchronous(std::function<void()> fn) override {
+      app->app_context().CallInUIThreadSynchronous(std::move(fn));
+    }
+    void CallInUIThread(std::function<void()> fn) override { app->app_context().CallInUIThread(std::move(fn)); }
+  };
+  OverlayHost overlay_host_{this};
 #endif
 };

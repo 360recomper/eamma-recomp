@@ -21,11 +21,14 @@ Getting started
 
 Needs Windows 10 or 11 (64-bit) and a DirectX 12 graphics card.
 
+In game, F4 (or Back + Start on the controller) opens the settings menu. It
+changes the same settings as the launcher's Settings tab.
+
 
 Coming from the test build (native-test1)
 -----------------------------------------
 The test build's launcher can't update itself, so do this once: copy
-everything inside the EAMMA-Recomp-v0.2.0 folder of this zip into your existing
+everything inside the zip's EAMMA-Recomp-v... folder into your existing
 game folder (the one with assets\ in it) and choose "Replace the files". Your
 game files, saves and settings stay as they are, and you don't need to run
 Setup again. From now on the launcher updates itself.
